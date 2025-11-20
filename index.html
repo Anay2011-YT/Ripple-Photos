@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ripple Photos Search</title>
+<style>
+  body {
+    margin:0; font-family:"Roboto",Arial,sans-serif;
+    background:#fff; color:#202124;
+  }
+  /* Hero intro */
+  .hero {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; height:100vh; padding:20px;
+    background:linear-gradient(135deg, #f9fafc 0%, #ffffff 100%);
+    transition:opacity 0.6s ease;
+  }
+  .hero h1 {
+    font-size:48px; font-weight:300; color:#5f6368; margin:0;
+    max-width:90%;
+    line-height:1.2;
+  }
+  .hero h1 strong { font-weight:500; color:#000; }
+  .hero-search {
+    margin-top:40px; display:flex; align-items:center;
+    background:#fff; border-radius:999px; padding:12px 24px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.15);
+    width:280px; max-width:80%;
+    transition: box-shadow 0.2s;
+  }
+  .hero-search:focus-within {
+    box-shadow:0 6px 16px rgba(0,0,0,0.25);
+  }
+  .hero-search input {
+    border:none; outline:none; font-size:18px;
+    width:100%; margin-left:10px; background:transparent;
+  }
+  header {
+    display:flex; align-items:center; padding:10px 20px;
+    background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.1);
+    position:sticky; top:0; z-index:10;
+  }
+  header img.logo { height:32px; margin-right:10px; }
+  header h1 { font-size:20px; font-weight:normal; margin:0; }
+  .search-container { margin-left:auto; }
+  .search-container input {
+    padding:8px 12px; width:240px; font-size:14px;
+    border:1px solid #dadce0; border-radius:24px;
+    outline:none; transition:box-shadow 0.2s;
+  }
+  .search-container input:focus {
+    box-shadow:0 0 0 2px #4285f4;
+  }
+  .gallery {
+    column-count:4; column-gap:12px; padding:20px; display:none;
+    animation: fadeIn 0.8s;
+  }
+  @media (max-width:1200px) { .gallery{column-count:3;} }
+  @media (max-width:800px) { .gallery{column-count:2;} }
+  @media (max-width:500px) { .gallery{column-count:1;} }
+  .card {
+    break-inside: avoid; margin-bottom:12px;
+    border-radius:12px; overflow:hidden;
+    box-shadow:0 1px 4px rgba(60,64,67,.3);
+    background:#fff; cursor:pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    opacity:0; animation:fadeIn 0.8s forwards;
+  }
+  .card:hover {
+    transform:scale(1.03);
+    box-shadow:0 4px 12px rgba(60,64,67,.3);
+  }
+  .card img { width:100%; height:auto; display:block; }
+  @keyframes fadeIn { to{opacity:1;} }
+  /* Lightbox */
+  .lightbox {
+    position:fixed; top:0; left:0; right:0; bottom:0;
+    background:rgba(0,0,0,0.8); display:none;
+    align-items:center; justify-content:center; flex-direction:column;
+    z-index:100;
+  }
+  .lightbox img {
+    max-width:90%; max-height:80%; border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.5); margin-bottom:12px;
+  }
+  .download-btn {
+    background:#4285f4; color:white; border:none;
+    padding:8px 16px; border-radius:20px; font-size:14px;
+    cursor:pointer; text-decoration:none; transition:background 0.2s;
+  }
+  .download-btn:hover { background:#3367d6; }
+  /* Floating button */
+  .fab {
+    position:fixed; bottom:20px; right:20px;
+    width:50px; height:50px; background:#4285f4;
+    border-radius:50%; color:white; font-size:28px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 4px 8px rgba(0,0,0,0.3);
+    cursor:pointer; z-index:20;
+    transition: background 0.2s;
+  }
+  .fab:hover { background:#3367d6; }
+  /* Spinner */
+  .spinner {
+    display:none; position:fixed; bottom:90px; left:50%;
+    transform:translateX(-50%);
+    border:4px solid #f3f3f3; border-top:4px solid #4285f4;
+    border-radius:50%; width:30px; height:30px;
+    animation:spin 1s linear infinite; z-index:50;
+  }
+  @keyframes spin { 100%{ transform:translateX(-50%) rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="hero" id="hero">
+  <h1>Makes <strong>search</strong> feel like magic</h1>
+  <div class="hero-search">
+    🔍 <input type="text" id="heroSearchBox" placeholder="Mountains 🏔️" onkeypress="if(event.key==='Enter')startSearchFromHero()">
+  </div>
+</div>
+
+<header id="mainHeader" style="display:none;">
+  <img class="logo" src="https://www.gstatic.com/images/branding/product/1x/photos_96dp.png" alt="Logo">
+  <h1>Ripple Photos</h1>
+  <div class="search-container">
+    <input type="text" id="searchBox" placeholder="Search photos..." onkeyup="startNewSearch()">
+  </div>
+</header>
+
+<div class="gallery" id="gallery"></div>
+
+<div class="lightbox" id="lightbox" onclick="hideLightbox(event)">
+  <img id="lightboxImg" src="" alt="">
+  <a id="downloadLink" class="download-btn" target="_blank">Download</a>
+</div>
+
+<div class="spinner" id="spinner"></div>
+
+<div class="fab" onclick="scrollToTop()">↑</div>
+
+<script>
+const accessKey='QOi1rhsldAmdGqeSyXeF87DI5XH4zYFMFzedLQzylds';
+let page=1; let query='nature'; let isLoading=false;
+
+window.onload=()=>{ document.getElementById('heroSearchBox').focus(); }
+
+function showSpinner(show){ document.getElementById('spinner').style.display=show?'block':'none'; }
+
+async function fetchImages(){
+  if(isLoading)return;
+  isLoading=true; showSpinner(true);
+  let url=`https://api.unsplash.com/search/photos?page=${page}&per_page=30&query=${encodeURIComponent(query)}&client_id=${accessKey}`;
+  try{
+    const res=await fetch(url);
+    const data=await res.json();
+    showImages(data.results); page++;
+  }catch(e){console.error('Error',e);}
+  isLoading=false; showSpinner(false);
+}
+
+function showImages(list){
+  const gallery=document.getElementById('gallery');
+  list.forEach(item=>{
+    const card=document.createElement('div');
+    card.className='card';
+    const img=document.createElement('img');
+    img.src=item.urls.small; img.alt=item.alt_description||'';
+    img.onclick=()=>showLightbox(item.urls.regular,item.links.download);
+    card.appendChild(img); gallery.appendChild(card);
+  });
+}
+
+function showLightbox(src,downloadUrl){
+  document.getElementById('lightboxImg').src=src;
+  document.getElementById('downloadLink').href=downloadUrl;
+  document.getElementById('lightbox').style.display='flex';
+}
+function hideLightbox(e){ if(e.target.id==='lightbox'||e.target.id==='lightboxImg')document.getElementById('lightbox').style.display='none'; }
+function startNewSearch(){
+  page=1; query=document.getElementById('searchBox').value.trim()||'nature';
+  document.getElementById('gallery').innerHTML=''; fetchImages();
+}
+function startSearchFromHero(){
+  const val=document.getElementById('heroSearchBox').value.trim()||'nature';
+  query=val; page=1;
+  document.getElementById('gallery').innerHTML='';
+  document.getElementById('hero').style.opacity='0';
+  setTimeout(()=>{
+    document.getElementById('hero').style.display='none';
+    document.getElementById('mainHeader').style.display='flex';
+    document.getElementById('gallery').style.display='block';
+    fetchImages();
+  },600);
+}
+function scrollToTop(){ window.scrollTo({top:0,behavior:'smooth'}); }
+
+// Infinite scroll
+window.addEventListener('scroll',()=>{ if(window.innerHeight+window.scrollY>=document.body.offsetHeight-100){fetchImages();}});
+</script>
+</body>
+</html>
